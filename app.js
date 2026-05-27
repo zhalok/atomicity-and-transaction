@@ -32,8 +32,12 @@ const logFormat = "[:date] :method :url :status :response-time[3]ms - :body"
 app.use(morgan(logFormat))
 
 const placeOrderHandler = async ({ productId, userId, quantity }) => {
+
+  await client.query("begin")
+  console.log("transaction session started")
+
   try {
-    // get the product
+        // get the product
     const products = await client.query(
       `select ctid, * from products where id = ${productId}`,
     )
@@ -56,13 +60,18 @@ const placeOrderHandler = async ({ productId, userId, quantity }) => {
       [productId, userId, quantity],
     )
 
+    await client.query("commit")
+    console.log("transaction session commited")
+
     return {
       message: "order placed",
       orderId: newOrder.rows[0].id
     }
 
   } catch (e) {
-    console.log("Something went wrong", e)
+    console.log("Something went wrong, rolling back", e)
+    await client.query("rollback")
+    console.log("Transaction session rollbacked")
 
     return {
       message: "something went wrong",
